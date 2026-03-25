@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Live Tracking</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    .status { padding: 10px; border-radius: 5px; margin: 10px 0; }
+    .success { background-color: #d4edda; color: #155724; }
+    .error { background-color: #f8d7da; color: #721c24; }
+  </style>
+</head>
+<body>
+  <h2>📍 Tracking Started</h2>
+  <div id="status"></div>
+  <div id="coordinates"></div>
+
+  <script>
+    const statusDiv = document.getElementById('status');
+    const coordDiv = document.getElementById('coordinates');
+    const BACKEND_URL = "https://your-backend-url/location";
+    const USER_ID = "user1";
+
+    // Geolocation options
+    const geoOptions = {
+      enableHighAccuracy: true,  // More accurate but uses more power
+      timeout: 10000,            // 10 second timeout
+      maximumAge: 0              // Always get fresh location
+    };
+
+    // Success callback
+    function handlePosition(pos) {
+      const { latitude, longitude, accuracy } = pos.coords;
+      
+      coordDiv.innerHTML = `
+        <p>Latitude: ${latitude.toFixed(6)}</p>
+        <p>Longitude: ${longitude.toFixed(6)}</p>
+        <p>Accuracy: ${accuracy.toFixed(2)}m</p>
+      `;
+
+      // Send to backend
+      sendLocationToBackend(latitude, longitude);
+    }
+
+    // Error callback
+    function handleError(error) {
+      let errorMsg = '';
+      switch(error.code) {
+        case error.PERMISSION_DENIED:
+          errorMsg = "Permission denied. Please enable location access.";
+          break;
+        case error.POSITION_UNAVAILABLE:
+          errorMsg = "Location information unavailable.";
+          break;
+        case error.TIMEOUT:
+          errorMsg = "Location request timed out.";
+          break;
+        default:
+          errorMsg = "An unknown error occurred.";
+      }
+      
+      showStatus(errorMsg, 'error');
+    }
+
+    // Send location to backend
+    async function sendLocationToBackend(lat, lng) {
+      try {
+        const response = await fetch(BACKEND_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: USER_ID,
+            lat: lat,
+            lng: lng,
+            timestamp: new Date().toISOString()
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        showStatus("Location sent successfully", 'success');
+      } catch (error) {
+        showStatus(`Failed to send location: ${error.message}`, 'error');
+      }
+    }
+
+    // Show status message
+    function showStatus(message, type) {
+      statusDiv.innerHTML = `<div class="status ${type}">${message}</div>`;
+    }
+
+    // Start watching position
+    if ("geolocation" in navigator) {
+      navigator.geolocation.watchPosition(
+        handlePosition,
+        handleError,
+        geoOptions
+      );
+      showStatus("Tracking active...", 'success');
+    } else {
+      showStatus("Geolocation not supported in this browser", 'error');
+    }
+  </script>
+</body>
+</html>
